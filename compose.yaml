@@ -1,0 +1,30 @@
+# 本機開發用 PostgreSQL；由 start.ps1／stop.ps1 開關。
+# 帳密從同層的 .env 讀取（.env 不進 Git，範本見 .env.example）。
+# 放在專案根目錄的 compose.yaml，docker compose 與 Spring Boot 的 Docker Compose 支援都會自動找到它。
+name: one
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: one-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      # 只綁 127.0.0.1，區網其他機器連不到這個開發資料庫
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # postgres 18 起資料目錄改為 /var/lib/postgresql（不是舊版的 /var/lib/postgresql/data）
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # 不自動重啟：Docker Desktop 開啟時不會自己把資料庫拉起來，一律由 start.ps1 啟動
+    restart: "no"
+
+volumes:
+  # 資料放在 Docker 管理的 named volume（實際名稱 one_postgres-data）；compose stop／down 都不會刪除
+  postgres-data:

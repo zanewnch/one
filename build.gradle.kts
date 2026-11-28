@@ -1,7 +1,10 @@
+import java.util.Properties
+
 plugins {
 	java
-	id("org.springframework.boot") version "4.1.1"
-	id("io.spring.dependency-management") version "1.1.7"
+	alias(libs.plugins.spring.boot)
+	alias(libs.plugins.spring.dependency.management)
+	alias(libs.plugins.jooq.codegen)
 }
 
 group = "com.flow"
@@ -19,48 +22,80 @@ repositories {
 }
 
 dependencies {
-	implementation("org.springframework.boot:spring-boot-starter-webmvc")
-	implementation("org.springframework.boot:spring-boot-starter-json")
-	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-	implementation("org.springframework.boot:spring-boot-starter-validation")
-	implementation("org.xerial:sqlite-jdbc:3.53.4.0")
-	runtimeOnly("com.h2database:h2")
-	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+	implementation(libs.spring.boot.starter.jooq)
+	implementation(libs.spring.boot.starter.json)
+	implementation(libs.spring.boot.starter.security)
+	implementation(libs.spring.boot.starter.validation)
+	implementation(libs.spring.boot.starter.webmvc)
+	implementation(libs.springdoc.openapi.starter.webmvc.ui)
+	implementation(libs.sqlite.jdbc)
+	implementation(libs.spring.boot.starter.flyway)
+
+	compileOnly(libs.lombok)
+	annotationProcessor(libs.lombok)
+
+	runtimeOnly(libs.postgresql)
+	runtimeOnly(libs.flyway.database.postgresql)
+	jooqCodegen(libs.postgresql)
+
+	developmentOnly(libs.spring.boot.devtools)
+	testRuntimeOnly(libs.h2)
+
+	testCompileOnly(libs.lombok)
+	testAnnotationProcessor(libs.lombok)
+	testImplementation(libs.spring.boot.starter.security.test)
+	testImplementation(libs.spring.boot.starter.webmvc.test)
+	testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+val envProps = Properties().apply {
+	val envFile = project.file(".env")
+	if (envFile.isFile) {
+		envFile.inputStream().use { load(it) }
+	}
+}
+
+fun dbConfig(key: String, default: String): String =
+	System.getenv(key) ?: envProps.getProperty(key) ?: default
+
+jooq {
+	configuration {
+		jdbc {
+			driver = "org.postgresql.Driver"
+			url = "jdbc:postgresql://localhost:${dbConfig("POSTGRES_PORT", "5432")}/${dbConfig("POSTGRES_DB", "one")}"
+			user = dbConfig("POSTGRES_USER", "one")
+			password = dbConfig("POSTGRES_PASSWORD", "one")
+		}
+		generator {
+			name = "org.jooq.codegen.DefaultGenerator"
+			database {
+				name = "org.jooq.meta.postgres.PostgresDatabase"
+				schemata {
+					schema {
+						inputSchema = "auth"
+					}
+					schema {
+						inputSchema = "rag"
+					}
+					schema {
+						inputSchema = "stock"
+					}
+					schema {
+						inputSchema = "auth"
+					}
+				}
+			}
+			target {
+				packageName = "com.flow.one.jooq"
+				directory = "build/generated-sources/jooq"
+			}
+		}
+	}
+}
+
+/* 加入 generated Sources */
+sourceSets["main"].java.srcDir("build/generated-sources/jooq")
 
 tasks.withType<Test> {
 	useJUnitPlatform()
-}
-
-listOf("development", "staging", "production").forEach { profile ->
-	val profileTaskSuffix = profile.replaceFirstChar { it.uppercase() }
-	val profileResources = layout.buildDirectory.dir("profile-resources/$profile")
-	val prepareProfileResources = tasks.register<Copy>("prepare${profileTaskSuffix}Resources") {
-		from(sourceSets.main.get().output)
-		include("**/*")
-		destinationDir = profileResources.get().asFile
-		filesMatching("application.yml") {
-			filter { line -> line.replace("default: development", "default: $profile") }
-		}
-	}
-
-	tasks.register<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar$profileTaskSuffix") {
-		group = "build"
-		description = "Builds the executable JAR with $profile as the default Spring profile."
-		archiveClassifier.set(profile)
-		dependsOn(prepareProfileResources)
-		from(profileResources)
-	}
-}
-
-listOf("development", "staging", "production").forEach { profile ->
-	val profileTaskSuffix = profile.replaceFirstChar { it.uppercase() }
-	tasks.register<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun$profileTaskSuffix") {
-		group = "application"
-		description = "Runs the application with the $profile Spring profile."
-		mainClass.set(tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun").get().mainClass)
-		classpath = sourceSets.main.get().runtimeClasspath
-		args("--spring.profiles.active=$profile")
-	}
 }

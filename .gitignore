@@ -34,3 +34,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### 本機 Docker 設定（含密碼）###
+.env
+
+### 下載的 TWSE 原始 JSON 快照 ###
+data/source/twse/
