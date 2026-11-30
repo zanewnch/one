@@ -44,6 +44,7 @@ dependencies {
 	testCompileOnly(libs.lombok)
 	testAnnotationProcessor(libs.lombok)
 	testImplementation(libs.spring.boot.starter.security.test)
+	testImplementation(libs.spring.boot.starter.security.test)
 	testImplementation(libs.spring.boot.starter.webmvc.test)
 	testRuntimeOnly(libs.junit.platform.launcher)
 }
