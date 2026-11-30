@@ -36,6 +36,7 @@ class StockServiceTest {
 
     when(dailyPriceRepository.getDailyPrice(symbol, tradeDate)).thenReturn(Optional.of(expected));
 
+    /*  */
     var actual = stockService.getDailyPrice(symbol, tradeDate);
 
     assertEquals(expected, actual);
